@@ -322,7 +322,7 @@ Every project includes a `nexst.json` file at the root, designed for automated V
     }
   },
   "packageManager": "pnpm",
-  "node": "20"
+  "node": "22"
 }
 ```
 
@@ -456,9 +456,9 @@ Built-in with Node.js, works out of the box.
 
 ### System Requirements
 
-- **Node.js**: 20.12 or higher
+- **Node.js**: 22.22.3+, 24.15.0+, or 26+
 - **Package Manager**: pnpm 8+ or npm 9+
-- **OS**: Linux, macOS, Windows (WSL2)
+- **OS**: Linux, macOS, Windows (native PowerShell/cmd, or WSL2)
 
 ### Network
 

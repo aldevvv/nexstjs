@@ -1,6 +1,6 @@
 {
   "name": "nexstjs",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "description": "Next.js + NestJS scaffold with shadcn/ui and opinionated deps",
   "type": "module",
   "bin": {
@@ -14,7 +14,7 @@
     "dev": "node bin/nexstjs.js demo-app"
   },
   "engines": {
-    "node": ">=20.12"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "keywords": [
     "nextjs",
@@ -39,13 +39,13 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@inquirer/prompts": "^8.1.0",
-    "boxen": "^8.0.1",
-    "chalk": "^5.6.2",
-    "commander": "^14.0.2",
-    "execa": "^9.6.1",
-    "figlet": "^1.9.4",
-    "fs-extra": "^11.3.2",
-    "ora": "^9.0.0"
+    "@inquirer/prompts": "^10.0.0",
+    "boxen": "^9.0.0",
+    "chalk": "^6.0.1",
+    "commander": "^15.1.0",
+    "execa": "^10.2.1",
+    "figlet": "^1.13.0",
+    "fs-extra": "^11.4.1",
+    "ora": "^10.0.0"
   }
 }

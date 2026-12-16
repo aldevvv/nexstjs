@@ -47,12 +47,15 @@ function formatCommand(cmd, args) {
 }
 
 function commandEnv(stdio) {
+  const env = { ...process.env }
+  delete env.NODE_ENV
+
   if (stdio === "inherit") {
-    return { ...process.env }
+    return env
   }
 
   return {
-    ...process.env,
+    ...env,
     npm_config_loglevel: "error",
     PNPM_REPORTER: "silent"
   }
@@ -62,7 +65,8 @@ async function sh(cmd, args, cwd, { stdio = useInteractiveUpstreamPrompts ? "inh
   const options = {
     cwd,
     stdio,
-    env: commandEnv(stdio)
+    env: commandEnv(stdio),
+    extendEnv: false
   }
 
   try {
@@ -99,7 +103,7 @@ async function runRemoteCli(pkg, args, cwd, options) {
 }
 
 function clickableLink(text, url) {
-  const supportsLinks = !!process.env.TERM_PROGRAM
+  const supportsLinks = !!(process.env.TERM_PROGRAM || process.env.WT_SESSION || process.env.VTE_VERSION)
   if (supportsLinks) {
     return chalk.greenBright.bold(`\u001b]8;;${url}\u001b\\${text}\u001b]8;;\u001b\\`) + chalk.dim(` (${url})`)
   }
@@ -241,7 +245,7 @@ async function run() {
   await fs.ensureDir(root)
 
   await step("Creating NextJS App in Frontend", async () => {
-    const args = ["frontend", nextPackageManagerArg]
+    const args = ["frontend", nextPackageManagerArg, "--disable-git"]
 
     if (useInteractiveUpstreamPrompts) {
       args.push("--reset-preferences")
@@ -260,7 +264,7 @@ async function run() {
         console.log(chalk.dim("  Retrying with default preset..."))
         console.log("")
 
-        const fallbackArgs = ["frontend", nextPackageManagerArg, "--ts", "--eslint", "--tailwind", "--app", "--yes"]
+        const fallbackArgs = ["frontend", nextPackageManagerArg, "--disable-git", "--ts", "--eslint", "--tailwind", "--app", "--yes"]
         if (useSrcDir) fallbackArgs.push("--src-dir")
         if (importAlias) fallbackArgs.push("--import-alias", importAlias)
 
@@ -270,6 +274,22 @@ async function run() {
       if (!await fs.pathExists(feDir)) {
         throw new Error("create-next-app finished but the frontend directory was not created.")
       }
+    }
+  })
+
+  await step("Configuring Frontend Turbopack Root", async () => {
+    for (const filename of ["next.config.ts", "next.config.mjs", "next.config.js"]) {
+      const nextConfigPath = path.join(feDir, filename)
+      if (!await fs.pathExists(nextConfigPath)) {
+        continue
+      }
+
+      let content = await fs.readFile(nextConfigPath, "utf8")
+      if (content.includes("turbopack") && !content.includes("root:")) {
+        content = content.replace(/(\bturbopack\s*:\s*\{)/, "$1\n    root: process.cwd(),")
+        await fs.writeFile(nextConfigPath, content, "utf8")
+      }
+      break
     }
   })
 
@@ -337,7 +357,7 @@ async function run() {
     const nestArgs = ["new", "backend", "--package-manager", pm, "--skip-git"]
 
     if (!useInteractiveUpstreamPrompts) {
-      nestArgs.push("--skip-install")
+      nestArgs.push("--skip-install", "--no-interactive", "--skip-skills")
     }
 
     await runRemoteCli("@nestjs/cli@latest", nestArgs, root)
@@ -364,8 +384,8 @@ async function run() {
     "@nestjs/throttler@latest",
     "argon2@latest",
     "@nestjs/swagger@latest",
-    "prisma@latest",
-    "@prisma/client@latest"
+    "prisma@7",
+    "@prisma/client@7"
   ]
 
   await step("Installing Backend Deps", async () => {
@@ -515,13 +535,13 @@ NEXT_PUBLIC_APP_ENV=development
         }
       },
       packageManager: pm,
-      node: "20"
+      node: "22"
     }
     await fs.writeJson(path.join(root, "nexst.json"), contract, { spaces: 2 })
   })
 
   await step("Installing Root Dependencies", async () => {
-    await sh(pm, ["install"], root, true)
+    await sh(pm, ["install"], root)
   })
 
   console.log("")
@@ -573,7 +593,7 @@ run().catch(async (e) => {
     console.log("")
     console.log(chalk.yellow.bold("⚠ Partial scaffold created."))
     console.log(chalk.dim("  You may want to delete the folder:"))
-    console.log(chalk.hex("#ffaa00")(`  rm -rf ${root}`))
+    console.log(chalk.hex("#ffaa00")(`  ${root}`))
   }
   
   console.log("")
