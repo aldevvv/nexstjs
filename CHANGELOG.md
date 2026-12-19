@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 - 2026-12-19
+
+### Fixed
+
+- Configure pnpm build permissions for Prisma, Argon2, and Scarf in generated backends.
+- Restore guided Next.js setup without resetting saved preferences.
+
 ## 1.1.0 - 2026-12-16
 
 ### Changed
