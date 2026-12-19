@@ -70,7 +70,8 @@ async function sh(cmd, args, cwd, { stdio = useInteractiveUpstreamPrompts ? "inh
   }
 
   try {
-    await execa(cmd, args, options)
+    const { stdout } = await execa(cmd, args, options)
+    return stdout
   } catch (e) {
     const output = [e.stdout, e.stderr].filter(Boolean).join("\n").trim()
     const message = [
@@ -161,13 +162,34 @@ async function step(label, fn, { spinner = !useInteractiveUpstreamPrompts } = {}
   }
 }
 
-async function checkPackageManager(pm) {
+async function getPackageManagerVersion(pm) {
   try {
-    await execa(pm, ["--version"], { stdio: "pipe" })
-    return true
+    const { stdout } = await execa(pm, ["--version"], { stdio: "pipe" })
+    return stdout
   } catch {
-    return false
+    return null
   }
+}
+
+async function configureBackendBuilds() {
+  // Keep the build policy scoped to this backend, even inside another workspace.
+  await fs.ensureFile(path.join(beDir, "pnpm-workspace.yaml"))
+  const configArgs = ["--location=project", "--json", "allowBuilds"]
+  const current = JSON.parse(await sh("pnpm", ["config", "get", ...configArgs], beDir, { stdio: "pipe" }))
+  const allowBuilds = {
+    "@prisma/engines": true,
+    prisma: true,
+    argon2: true,
+    "@scarf/scarf": false
+  }
+
+  for (const [name, allowed] of Object.entries(current ?? {})) {
+    if (typeof allowed === "boolean" || !Object.hasOwn(allowBuilds, name)) {
+      allowBuilds[name] = allowed
+    }
+  }
+
+  await sh("pnpm", ["config", "set", ...configArgs, JSON.stringify(allowBuilds)], beDir)
 }
 
 async function run() {
@@ -195,8 +217,8 @@ async function run() {
     process.exit(1)
   }
 
-  const pmInstalled = await checkPackageManager(pm)
-  if (!pmInstalled) {
+  const pmVersion = await getPackageManagerVersion(pm)
+  if (!pmVersion) {
     console.log("")
     console.log(chalk.red.bold("✗ ERROR: ") + chalk.dim(`${pm} is not installed`))
     console.log("")
@@ -247,9 +269,7 @@ async function run() {
   await step("Creating NextJS App in Frontend", async () => {
     const args = ["frontend", nextPackageManagerArg, "--disable-git"]
 
-    if (useInteractiveUpstreamPrompts) {
-      args.push("--reset-preferences")
-    } else {
+    if (!useInteractiveUpstreamPrompts) {
       args.push("--ts", "--eslint", "--tailwind", "--app", "--yes")
       if (useSrcDir) args.push("--src-dir")
       if (importAlias) args.push("--import-alias", importAlias)
@@ -362,6 +382,10 @@ async function run() {
 
     await runRemoteCli("@nestjs/cli@latest", nestArgs, root)
   })
+
+  if (usePnpm && Number(pmVersion.split(".")[0]) >= 11) {
+    await step("Configuring Backend Dependency Builds", configureBackendBuilds)
+  }
 
   if (!useInteractiveUpstreamPrompts) {
     await step("Installing Backend Base Dependencies", async () => {
